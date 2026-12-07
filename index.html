@@ -1235,10 +1235,6 @@ function loadMonthlyMonev() {
     document.getElementById('monevUsedEmployees').textContent = String(r.employeesWithRecordedActivity || 0);
     document.getElementById('monevPermissionTotal').textContent = String(r.permissionTotal || 0);
     document.getElementById('monevExitTotal').textContent = String(r.actualExitTotal || 0);
-    document.getElementById('monevApproved').textContent = String(r.approved || 0);
-    document.getElementById('monevRejected').textContent = String(r.rejected || 0);
-    document.getElementById('monevPending').textContent = String(r.pending || 0);
-    document.getElementById('monevApprovalRate').textContent = r.approvalRate == null ? '—' : String(r.approvalRate) + '%';
     document.getElementById('monevBreakTotal').textContent = String(r.breakTotal || 0);
     document.getElementById('monevBreakCompliant').textContent = String(r.breakCompliant || 0);
     document.getElementById('monevBreakViolations').textContent = String(r.breakViolations || 0);
