@@ -1208,60 +1208,137 @@ function renderMonevBars(targetId, items) {
 
 function loadMonthlyMonev() {
   if (!sessionToken || !access || !access.isAdmin) return;
+
   initializeMonevPeriod();
-  const month = Number(document.getElementById('monevMonth').value);
-  const year = Number(document.getElementById('monevYear').value);
+
+  const monthInput = document.getElementById('monevMonth');
+  const yearInput = document.getElementById('monevYear');
   const status = document.getElementById('monevStatus');
-  if (!month || month < 1 || month > 12 || !Number.isInteger(year) || year < 2000 || year > 2100) {
+
+  if (!monthInput || !yearInput || !status) {
+    console.error('Elemen utama Monev tidak ditemukan.', {
+      month: !!monthInput, year: !!yearInput, status: !!status
+    });
+    return;
+  }
+
+  const month = Number(monthInput.value);
+  const year = Number(yearInput.value);
+
+  if (!month || month < 1 || month > 12 ||
+      !Number.isInteger(year) || year < 2000 || year > 2100) {
     status.textContent = 'Pilih bulan dan tahun yang valid.';
     return;
   }
+
   status.textContent = 'Mengambil data Monev dari server…';
+
   apiRun.withSuccessHandler(function(r) {
-    document.getElementById('monevRegisteredEmployees').textContent = String(r.registeredEmployees || 0);
-    document.getElementById('monevActiveEmployeesA').textContent = String(r.activeEmployees || 0);
-    document.getElementById('monevBreakFrequencyTotal').textContent = String(r.breakTotal || 0);
-    document.getElementById('monevPermissionExitTotal').textContent = String(r.otherExitTotal || 0);
+    // Semua pengisian elemen memakai pemeriksaan keberadaan.
+    // Jika ada elemen tampilan yang tidak tersedia pada versi halaman,
+    // proses Monev lain tetap berjalan dan tidak berhenti dengan null.textContent.
+    const missingElements = [];
+    const setText = function(id, value) {
+      const el = document.getElementById(id);
+      if (!el) {
+        missingElements.push(id);
+        console.warn('Elemen Monev tidak ditemukan:', id);
+        return;
+      }
+      el.textContent = String(value == null ? '—' : value);
+    };
+    const setHtml = function(id, value) {
+      const el = document.getElementById(id);
+      if (!el) {
+        missingElements.push(id);
+        console.warn('Elemen Monev tidak ditemukan:', id);
+        return;
+      }
+      el.innerHTML = value;
+    };
+
+    r = r || {};
+
+    setText('monevRegisteredEmployees', r.registeredEmployees || 0);
+    setText('monevActiveEmployeesA', r.activeEmployees || 0);
+    setText('monevBreakFrequencyTotal', r.breakTotal || 0);
+    setText('monevPermissionExitTotal', r.otherExitTotal || 0);
+
     const breakFrequency = Array.isArray(r.breakFrequencyRows) ? r.breakFrequencyRows : [];
     const permissionFrequency = Array.isArray(r.permissionFrequencyRows) ? r.permissionFrequencyRows : [];
-    renderMonevBars('monevBreakFrequencyChart', breakFrequency.slice(0,10).map(x => ({label:x.name,value:x.total,tone:'good'})));
-    renderMonevBars('monevPermissionFrequencyChart', permissionFrequency.slice(0,10).map(x => ({label:x.name,value:x.total,tone:'neutral'})));
+
+    renderMonevBars('monevBreakFrequencyChart',
+      breakFrequency.slice(0, 10).map(x => ({
+        label: x.name, value: x.total, tone: 'good'
+      }))
+    );
+    renderMonevBars('monevPermissionFrequencyChart',
+      permissionFrequency.slice(0, 10).map(x => ({
+        label: x.name, value: x.total, tone: 'neutral'
+      }))
+    );
+
     const frequencyTable = rows => rows.length
-      ? rows.map(x => '<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.total)+'</td><td>'+esc((x.days||[]).join('; '))+'</td></tr>').join('')
+      ? rows.map(x =>
+          '<tr><td><b>' + esc(x.name) + '</b></td><td>' +
+          esc(x.total) + '</td><td>' +
+          esc((Array.isArray(x.days) ? x.days : []).join('; ')) +
+          '</td></tr>'
+        ).join('')
       : '<tr><td colspan="3" class="muted">Tidak ada transaksi tercatat pada periode ini.</td></tr>';
-    document.getElementById('monevBreakFrequencyRows').innerHTML = frequencyTable(breakFrequency);
-    document.getElementById('monevPermissionFrequencyRows').innerHTML = frequencyTable(permissionFrequency);
-    document.getElementById('monevActiveEmployees').textContent = String(r.activeEmployees || 0);
-    document.getElementById('monevUsedEmployees').textContent = String(r.employeesWithRecordedActivity || 0);
-    document.getElementById('monevPermissionTotal').textContent = String(r.permissionTotal || 0);
-    document.getElementById('monevExitTotal').textContent = String(r.actualExitTotal || 0);
-    document.getElementById('monevBreakTotal').textContent = String(r.breakTotal || 0);
-    document.getElementById('monevBreakCompliant').textContent = String(r.breakCompliant || 0);
-    document.getElementById('monevBreakViolations').textContent = String(r.breakViolations || 0);
-    document.getElementById('monevBreakEmployees').textContent = String(r.breakViolationEmployees || 0);
-    document.getElementById('monevBreakOpen').textContent = String(r.breakOpen || 0);
+
+    setHtml('monevBreakFrequencyRows', frequencyTable(breakFrequency));
+    setHtml('monevPermissionFrequencyRows', frequencyTable(permissionFrequency));
+
+    setText('monevActiveEmployees', r.activeEmployees || 0);
+    setText('monevUsedEmployees', r.employeesWithRecordedActivity || 0);
+    setText('monevPermissionTotal', r.permissionTotal || 0);
+    setText('monevExitTotal', r.actualExitTotal || 0);
+
+    // Statistik dan grafik kepatuhan istirahat.
+    setText('monevBreakTotal', r.breakTotal || 0);
+    setText('monevBreakCompliant', r.breakCompliant || 0);
+    setText('monevBreakViolations', r.breakViolations || 0);
+    setText('monevBreakEmployees', r.breakViolationEmployees || 0);
+    setText('monevBreakOpen', r.breakOpen || 0);
+
     renderMonevBars('monevActivityChart', [
-      {label:'Istirahat',value:r.breakTotal,tone:'good'},
-      {label:'Keluar izin',value:r.otherExitTotal,tone:'neutral'}
+      {label: 'Istirahat', value: r.breakTotal, tone: 'good'},
+      {label: 'Keluar izin', value: r.otherExitTotal, tone: 'neutral'}
     ]);
     renderMonevBars('monevPermissionChart', [
-      {label:'Disetujui',value:r.approved,tone:'good'},
-      {label:'Ditolak',value:r.rejected,tone:'bad'},
-      {label:'Menunggu',value:r.pending,tone:'warn'}
+      {label: 'Disetujui', value: r.approved, tone: 'good'},
+      {label: 'Ditolak', value: r.rejected, tone: 'bad'},
+      {label: 'Menunggu', value: r.pending, tone: 'warn'}
     ]);
     renderMonevBars('monevBreakChart', [
-      {label:'Selesai ≤60 mnt',value:r.breakCompliant,tone:'good'},
-      {label:'Selesai >60 mnt',value:r.breakViolations,tone:'bad'},
-      {label:'Masih terbuka',value:r.breakOpen,tone:'warn'}
+      {label: 'Selesai ≤60 mnt', value: r.breakCompliant, tone: 'good'},
+      {label: 'Selesai >60 mnt', value: r.breakViolations, tone: 'bad'},
+      {label: 'Masih terbuka', value: r.breakOpen, tone: 'warn'}
     ]);
 
-    const rows = Array.isArray(r.violationRows) ? r.violationRows : [];
-    document.getElementById('monevViolationRows').innerHTML = rows.length
-      ? rows.map(x => '<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.count)+'</td><td>'+esc(x.dates.join(', '))+'</td></tr>').join('')
-      : '<tr><td colspan="3" class="muted">Tidak ada pelanggaran istirahat lebih dari 60 menit pada periode ini.</td></tr>';
-    status.textContent = 'Periode '+esc(r.monthLabel)+' '+esc(r.year)+' · data diperbarui '+esc(r.loadedAt)+'. Pegawai dengan aktivitas tercatat dihitung dari transaksi presensi/permohonan, bukan dari jumlah login.';
+    const violationRows = Array.isArray(r.violationRows) ? r.violationRows : [];
+    setHtml('monevViolationRows', violationRows.length
+      ? violationRows.map(x =>
+          '<tr><td><b>' + esc(x.name) + '</b></td><td>' +
+          esc(x.count) + '</td><td>' +
+          esc((Array.isArray(x.dates) ? x.dates : []).join(', ')) +
+          '</td></tr>'
+        ).join('')
+      : '<tr><td colspan="3" class="muted">Tidak ada pelanggaran istirahat lebih dari 60 menit pada periode ini.</td></tr>'
+    );
+
+    const periodLabel = (r.monthLabel || month) + ' ' + (r.year || year);
+    status.textContent = 'Periode ' + esc(periodLabel) +
+      ' · data diperbarui ' + esc(r.loadedAt || '—') +
+      '. Pegawai dengan aktivitas tercatat dihitung dari transaksi presensi/permohonan, bukan dari jumlah login.' +
+      (missingElements.length
+        ? ' Peringatan: beberapa elemen tampilan tidak ditemukan (' +
+          [...new Set(missingElements)].join(', ') + '), tetapi data lainnya tetap dimuat.'
+        : '');
   }).withFailureHandler(function(e) {
-    status.textContent = 'Monev gagal dimuat: ' + errText(e) + '. Jika fitur baru saja ditambahkan, pastikan backend Apps Script sudah diperbarui dan di-deploy.';
+    status.textContent = 'Monev gagal dimuat: ' + errText(e) +
+      '. Periksa koneksi API dan deployment Apps Script.';
   }).getMonthlyMonev(sessionToken, month, year);
 }
 
