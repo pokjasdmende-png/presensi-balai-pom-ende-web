@@ -610,6 +610,23 @@ button{transition:transform .15s ease,box-shadow .15s ease,filter .15s ease;bord
     <div class="report-stat">Aktivitas keluar aktual<b id="monevExitTotal">—</b></div>
   </div>
 
+  <h3 style="margin:20px 0 10px">A.1. Statistik Kepatuhan Penggunaan Presensi Istirahat</h3>
+  <p class="small muted">Jumlah pegawai terdaftar dan aktif serta frekuensi transaksi keluar aktual yang tercatat selama periode terpilih.</p>
+  <div class="stats">
+    <div class="report-stat">Total pegawai terdaftar<b id="monevRegisteredEmployees">—</b></div>
+    <div class="report-stat">Pegawai aktif<b id="monevActiveEmployeesA">—</b></div>
+    <div class="report-stat">Total transaksi istirahat<b id="monevBreakFrequencyTotal">—</b></div>
+    <div class="report-stat">Total keluar dengan izin<b id="monevPermissionExitTotal">—</b></div>
+  </div>
+  <div class="monev-chart-grid" style="margin-top:12px">
+    <div class="monev-chart-card"><h4>10 pegawai dengan transaksi istirahat terbanyak</h4><p class="small muted">Jumlah scan keluar istirahat yang tercatat selama bulan berjalan</p><div id="monevBreakFrequencyChart" class="monev-bars"><span class="muted">Belum ada data.</span></div></div>
+    <div class="monev-chart-card"><h4>10 pegawai dengan keluar izin terbanyak</h4><p class="small muted">Jumlah keluar dengan izin yang telah mencatat waktu keluar aktual</p><div id="monevPermissionFrequencyChart" class="monev-bars"><span class="muted">Belum ada data.</span></div></div>
+  </div>
+  <h4 style="margin:18px 0 8px">Rincian frekuensi istirahat per pegawai per hari</h4>
+  <div class="tablewrap"><table style="min-width:780px"><thead><tr><th>Nama Pegawai</th><th>Total istirahat</th><th>Rincian tanggal dan jumlah per hari</th></tr></thead><tbody id="monevBreakFrequencyRows"><tr><td colspan="3">Data belum dimuat.</td></tr></tbody></table></div>
+  <h4 style="margin:18px 0 8px">Rincian frekuensi keluar izin per pegawai per hari</h4>
+  <div class="tablewrap"><table style="min-width:780px"><thead><tr><th>Nama Pegawai</th><th>Total keluar izin</th><th>Rincian tanggal dan jumlah per hari</th></tr></thead><tbody id="monevPermissionFrequencyRows"><tr><td colspan="3">Data belum dimuat.</td></tr></tbody></table></div>
+
   <h3 style="margin:20px 0 10px">Grafik Monev Bulanan</h3>
   <div class="monev-chart-grid">
     <div class="monev-chart-card"><h4>Aktivitas keluar aktual</h4><p class="small muted">Perbandingan istirahat dan keluar dengan izin yang sudah mencatat waktu keluar</p><div id="monevActivityChart" class="monev-bars"><span class="muted">Belum ada data.</span></div></div>
@@ -1208,6 +1225,19 @@ function loadMonthlyMonev() {
   }
   status.textContent = 'Mengambil data Monev dari server…';
   apiRun.withSuccessHandler(function(r) {
+    document.getElementById('monevRegisteredEmployees').textContent = String(r.registeredEmployees || 0);
+    document.getElementById('monevActiveEmployeesA').textContent = String(r.activeEmployees || 0);
+    document.getElementById('monevBreakFrequencyTotal').textContent = String(r.breakTotal || 0);
+    document.getElementById('monevPermissionExitTotal').textContent = String(r.otherExitTotal || 0);
+    const breakFrequency = Array.isArray(r.breakFrequencyRows) ? r.breakFrequencyRows : [];
+    const permissionFrequency = Array.isArray(r.permissionFrequencyRows) ? r.permissionFrequencyRows : [];
+    renderMonevBars('monevBreakFrequencyChart', breakFrequency.slice(0,10).map(x => ({label:x.name,value:x.total,tone:'good'})));
+    renderMonevBars('monevPermissionFrequencyChart', permissionFrequency.slice(0,10).map(x => ({label:x.name,value:x.total,tone:'neutral'})));
+    const frequencyTable = rows => rows.length
+      ? rows.map(x => '<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.total)+'</td><td>'+esc((x.days||[]).join('; '))+'</td></tr>').join('')
+      : '<tr><td colspan="3" class="muted">Tidak ada transaksi tercatat pada periode ini.</td></tr>';
+    document.getElementById('monevBreakFrequencyRows').innerHTML = frequencyTable(breakFrequency);
+    document.getElementById('monevPermissionFrequencyRows').innerHTML = frequencyTable(permissionFrequency);
     document.getElementById('monevActiveEmployees').textContent = String(r.activeEmployees || 0);
     document.getElementById('monevUsedEmployees').textContent = String(r.employeesWithRecordedActivity || 0);
     document.getElementById('monevPermissionTotal').textContent = String(r.permissionTotal || 0);
